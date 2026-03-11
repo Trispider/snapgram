@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { getAccounts } from "../../services/apiAccount";
 import { useAccountInfo } from "./useAccountInfo";
+import { AccountType } from "@/types/collection";
 
 export function useAccounts() {
   const { data: account } = useAccountInfo();
@@ -12,5 +13,5 @@ export function useAccounts() {
     enabled: !!accountId,
   });
 
-  return { data, isFetching, error };
+  return { data: data as AccountType[] | undefined, isFetching, error };
 }

@@ -5,7 +5,7 @@ function EditPostButton({
   postId,
   creatorId,
 }: {
-  postId: number;
+  postId: string;
   creatorId: string;
 }) {
   const { data, isFetching } = useAccountInfo();

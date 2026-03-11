@@ -1,67 +1,95 @@
-import { PostWithCreator, SavedPost } from "@/types/collection";
-import { supabase } from "./supabase";
+import { db } from "./firebase";
+import {
+  collection,
+  addDoc,
+  deleteDoc,
+  doc,
+  getDoc,
+  getDocs,
+  query,
+  where,
+} from "firebase/firestore";
+import { AccountType, PostType, PostWithCreator } from "@/types/collection";
 
-export async function savePost(accountId: number, postId: number) {
-  const { data, error } = await supabase
-    .from("SavedPosts")
-    .insert([{ accountId, postId }])
-    .select();
+export async function savePost(accountId: string, postId: string) {
+  try {
+    const savedRef = collection(db, "SavedPosts");
+    const docRef = await addDoc(savedRef, { accountId, postId });
 
-  if (error) {
+    return [{ id: docRef.id, accountId, postId }];
+  } catch (error) {
     console.error(error);
     throw new Error("Error while saving a post");
   }
-
-  return data;
 }
 
-export async function removeSavedPost(savedRecordId: number) {
-  const { error } = await supabase
-    .from("SavedPosts")
-    .delete()
-    .eq("id", savedRecordId);
-
-  if (error) {
+export async function removeSavedPost(savedRecordId: string) {
+  try {
+    await deleteDoc(doc(db, "SavedPosts", savedRecordId));
+  } catch (error) {
     console.log(error);
     throw new Error("Error while removing the saved post");
   }
 }
 
 export async function getSavedPostRecordOfCurrentAccount(
-  accountId: number | undefined,
+  accountId: string | undefined
 ) {
   if (!accountId) return;
 
-  const { data, error } = await supabase
-    .from("SavedPosts")
-    .select("*")
-    .eq("accountId", accountId);
+  try {
+    const savedQuery = query(
+      collection(db, "SavedPosts"),
+      where("accountId", "==", accountId)
+    );
 
-  if (error) {
+    const snapshot = await getDocs(savedQuery);
+    return snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+  } catch (error) {
     console.log(error);
     throw new Error("Error while loading saved post");
   }
-
-  return data;
 }
 
 export async function getSavedPostOfCurrentAccount(
-  accountId: number | undefined,
-) {
+  accountId: string | undefined
+): Promise<PostWithCreator[] | undefined> {
   if (!accountId) return;
 
-  const { data, error } = await supabase
-    .from("SavedPosts")
-    .select("postId(*, creator(*))")
-    .eq("accountId", accountId)
-    .returns<SavedPost[]>();
+  try {
+    const savedQuery = query(
+      collection(db, "SavedPosts"),
+      where("accountId", "==", accountId)
+    );
 
-  if (error) {
+    const savedSnap = await getDocs(savedQuery);
+    const posts: PostWithCreator[] = [];
+
+    for (const savedDoc of savedSnap.docs) {
+      const postId = savedDoc.data().postId as string;
+      const postRef = doc(db, "Posts", postId);
+      const postSnap = await getDoc(postRef);
+
+      if (!postSnap.exists()) continue;
+
+      const postData = postSnap.data() as Omit<PostType, "id">;
+      const creatorRef = doc(db, "Accounts", postData.creator);
+      const creatorSnap = await getDoc(creatorRef);
+
+      posts.push({
+        id: postSnap.id,
+        caption: postData.caption,
+        created_at: postData.created_at,
+        imageUrl: postData.imageUrl,
+        location: postData.location,
+        tags: postData.tags,
+        creator: { id: creatorSnap.id, ...creatorSnap.data() } as AccountType,
+      });
+    }
+
+    return posts;
+  } catch (error) {
     console.log(error);
     throw new Error("Error while loading saved post");
   }
-
-  const posts: PostWithCreator[] = data.map((item) => Object.values(item)[0]);
-
-  return posts;
 }

@@ -1,83 +1,105 @@
+import { db } from "./firebase";
+import {
+  collection,
+  addDoc,
+  deleteDoc,
+  doc,
+  getDocs,
+  query,
+  where,
+} from "firebase/firestore";
 import { createNotification } from "./apiNotification";
-import { supabase } from "./supabase";
 
-export async function followAccount(followToId: number, followedById: number) {
-  if (followToId === followedById) throw new Error("You cant follow yourself");
+export async function followAccount(
+  followToId: string,
+  followedById: string
+) {
+  if (followToId === followedById)
+    throw new Error("You can't follow yourself");
 
-  const { data, error } = await supabase
-    .from("Follows")
-    .insert([{ followToId, followedById }])
-    .select()
-    .single();
+  try {
+    const followsRef = collection(db, "Follows");
+    const docRef = await addDoc(followsRef, { followToId, followedById });
 
-  if (error) {
+    await createNotification({
+      type: "follow",
+      notifyTo: followToId,
+      triggerBy: followedById,
+    });
+
+    return { id: docRef.id, followToId, followedById };
+  } catch (error) {
     console.error(error);
     throw new Error("Error while following an account");
   }
-
-  await createNotification({type: 'follow' , notifyTo: followToId , triggerBy: followedById })
-
-  return data;
 }
 
-export async function unfollowAccount(followsRecordId: number) {
-  const { error } = await supabase
-    .from("Follows")
-    .delete()
-    .eq("id", followsRecordId);
-
-  if (error) {
+export async function unfollowAccount(followsRecordId: string) {
+  try {
+    await deleteDoc(doc(db, "Follows", followsRecordId));
+  } catch (error) {
     console.log(error);
     throw new Error("Error while unfollowing");
   }
 }
 
-export async function getFollowingsRecord(accountId: number | undefined) {
+export async function getFollowingsRecord(accountId: string | undefined) {
   if (!accountId) return;
 
-  const { data, error } = await supabase
-    .from("Follows")
-    .select("*")
-    .eq("followedById", accountId);
+  try {
+    const followingsQuery = query(
+      collection(db, "Follows"),
+      where("followedById", "==", accountId)
+    );
 
-  if (error) {
+    const snapshot = await getDocs(followingsQuery);
+    return snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+  } catch (error) {
     console.log(error);
     throw new Error("Error while loading followings");
   }
-
-  return data;
 }
 
-export async function getFollowers(accountId: number | undefined) {
+export async function getFollowers(accountId: string | undefined) {
   if (!accountId) return;
 
-  // get all followerId of the passed acoount
-  const { data, error, count } = await supabase
-    .from("Follows")
-    .select("followedById", { count: "exact" })
-    .eq("followToId", accountId);
+  try {
+    const followersQuery = query(
+      collection(db, "Follows"),
+      where("followToId", "==", accountId)
+    );
 
-  if (error) {
+    const snapshot = await getDocs(followersQuery);
+    const data = snapshot.docs.map((d) => ({
+      id: d.id,
+      followedById: d.data().followedById,
+    }));
+
+    return { data, count: data.length };
+  } catch (error) {
     console.log(error);
-    throw new Error("Error while loading followings");
+    throw new Error("Error while loading followers");
   }
-
-  return { data, count };
 }
 
-export async function getFollowings(accountId: number | undefined) {
+export async function getFollowings(accountId: string | undefined) {
   if (!accountId) return;
 
-  // get all followings of the passed acoount
-  const { data, error, count } = await supabase
-    .from("Follows")
-    .select("followToId", { count: "exact" })
-    .eq("followedById", accountId);
+  try {
+    const followingsQuery = query(
+      collection(db, "Follows"),
+      where("followedById", "==", accountId)
+    );
 
-  if (error) {
+    const snapshot = await getDocs(followingsQuery);
+    const data = snapshot.docs.map((d) => ({
+      id: d.id,
+      followToId: d.data().followToId,
+    }));
+
+    return { data, count: data.length };
+  } catch (error) {
     console.log(error);
     throw new Error("Error while loading followings");
   }
-
-  return { data, count };
 }

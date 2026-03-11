@@ -1,4 +1,5 @@
 import { getAccount } from "@/services/apiAccount";
+import { AccountType } from "@/types/collection";
 import { useQuery } from "@tanstack/react-query";
 
 export function useAccountInfo() {
@@ -7,5 +8,5 @@ export function useAccountInfo() {
     queryFn: () => getAccount(),
   });
 
-  return { data, isFetching };
+  return { data: data as AccountType | undefined, isFetching };
 }

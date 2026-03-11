@@ -7,7 +7,7 @@ export function useDeleteComment() {
     isPending,
     error,
   } = useMutation({
-    mutationFn: (commentId: number) => deleteCommentApi(commentId),
+    mutationFn: (commentId: string) => deleteCommentApi(commentId),
     // Comments query will be invalidate during using ,so dont need to pass postId just to invalidate
   });
 

@@ -1,7 +1,7 @@
 import { getLikesCountByPostId } from "@/services/apiLikePost";
 import { useQuery } from "@tanstack/react-query";
 
-export function useLikesCount(postId: number) {
+export function useLikesCount(postId: string) {
   const { data, isFetching } = useQuery({
     queryKey: ["likes-count", postId],
     queryFn: () => getLikesCountByPostId(postId),

@@ -1,9 +1,9 @@
 import React, { createContext, useContext, useState } from "react";
 
 type IEditCommentContextProps = {
-  editingCommentId: number | null;
+  editingCommentId: string | null;
   isEditingSession: boolean;
-  setEditingCommentId: React.Dispatch<React.SetStateAction<number | null>>;
+  setEditingCommentId: React.Dispatch<React.SetStateAction<string | null>>;
 };
 
 const EditCommentContext = createContext<IEditCommentContextProps | undefined>(
@@ -11,7 +11,7 @@ const EditCommentContext = createContext<IEditCommentContextProps | undefined>(
 );
 
 function EditCommentProvider({ children }: { children: React.ReactNode }) {
-  const [editingCommentId, setEditingCommentId] = useState<number | null>(null);
+  const [editingCommentId, setEditingCommentId] = useState<string | null>(null);
   const isEditingSession = Boolean(editingCommentId);
 
   return (

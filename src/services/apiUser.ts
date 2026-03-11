@@ -1,28 +1,38 @@
 import { INewUser } from "@/types";
-import { supabase } from "./supabase";
+import { auth, db } from "./firebase";
+import {
+  createUserWithEmailAndPassword,
+  signInWithEmailAndPassword,
+  signOut,
+} from "firebase/auth";
+import {
+  collection,
+  addDoc,
+  getDocs,
+  query,
+  where,
+} from "firebase/firestore";
+import { onAuthStateChanged } from "firebase/auth";
 
 export async function signup({ username, name, email, password }: INewUser) {
-  const { data, error: errorAuth } = await supabase.auth.signUp({
+  // Create Firebase Auth user
+  const { user } = await createUserWithEmailAndPassword(auth, email, password);
+  const accountId = user.uid;
+
+  // Create matching Accounts document
+  const accountsRef = collection(db, "Accounts");
+  const docRef = await addDoc(accountsRef, {
     email,
-    password,
+    name,
+    username,
+    accountId,
+    bio: "",
+    profileUrl: "",
+    profileImgName: "",
   });
 
-  // since accountId can be possible undefined ...
-  const accountId = data.user?.id;
-  if (!accountId || errorAuth) {
-    throw new Error(errorAuth?.message || "Error during sign-up");
-  }
-
-  // Create a row in Users Table
-  const { data: account, error } = await supabase
-    .from("Accounts")
-    .insert([{ email, name, username, accountId }])
-    .select()
-    .single();
-
-  if (error) throw new Error(error.message);
-
-  return { data, account };
+  const account = { id: docRef.id, email, name, username, accountId };
+  return { data: { user }, account };
 }
 
 export async function signin({
@@ -32,38 +42,59 @@ export async function signin({
   email: string;
   password: string;
 }) {
-  const { data, error: errorAuth } = await supabase.auth.signInWithPassword({
-    email,
-    password,
-  });
+  const credential = await signInWithEmailAndPassword(auth, email, password);
+  const user = credential.user;
 
-  if (errorAuth) throw new Error(errorAuth.message);
+  // Fetch the matching Accounts document
+  const accountQuery = query(
+    collection(db, "Accounts"),
+    where("accountId", "==", user.uid)
+  );
+  const accountSnap = await getDocs(accountQuery);
 
-  // Create a row in Users Table
-  const { data: account, error } = await supabase
-    .from("Accounts")
-    .select("*")
-    .eq("accountId", data.user.id)
-    .single();
+  if (accountSnap.empty) throw new Error("Account not found");
 
-  if (error) throw new Error(error.message);
+  const accountDoc = accountSnap.docs[0];
+  const account = { id: accountDoc.id, ...accountDoc.data() };
 
-  return { data, account };
+  return { data: { user }, account };
 }
 
-export async function getCurrentUser() {
-  const { data: session } = await supabase.auth.getSession();
+export async function getCurrentUser(): Promise<Record<string, unknown> | null> {
+  return new Promise((resolve, reject) => {
+    const unsubscribe = onAuthStateChanged(
+      auth,
+      async (user) => {
+        unsubscribe();
 
-  if (!session.session) return null;
+        if (!user) {
+          resolve(null);
+          return;
+        }
 
-  const { data, error } = await supabase.auth.getUser();
-  if (error) throw new Error(error.message);
+        try {
+          const accountQuery = query(
+            collection(db, "Accounts"),
+            where("accountId", "==", user.uid)
+          );
+          const accountSnap = await getDocs(accountQuery);
 
-  return data?.user;
+          if (accountSnap.empty) {
+            resolve(null);
+            return;
+          }
+
+          const accountDoc = accountSnap.docs[0];
+          resolve({ id: accountDoc.id, ...accountDoc.data() });
+        } catch (error) {
+          reject(new Error((error as Error).message));
+        }
+      },
+      reject
+    );
+  });
 }
 
 export async function signout() {
-  const { error } = await supabase.auth.signOut();
-
-  if (error) throw new Error(error.message);
+  await signOut(auth);
 }

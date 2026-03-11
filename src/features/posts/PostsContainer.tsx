@@ -9,25 +9,16 @@ import { HomePostCardSkeleton } from "@/components/loaderSkeleton";
 
 function PostsContainer() {
   const navigate = useNavigate();
-
   const { inView, ref } = useInView();
-  const {
-    data,
-    fetchNextPage,
-    hasNextPage,
-    isFetching: isFetchingPosts,
-  } = useInfiniteFollowingPosts();
 
-  useEffect(
-    function () {
-      if (inView) {
-        fetchNextPage();
-      }
-    },
-    [inView, fetchNextPage],
-  );
+  const { data, fetchNextPage, hasNextPage, isFetching } =
+    useInfiniteFollowingPosts();
 
-  if (isFetchingPosts && !data)
+  useEffect(() => {
+    if (inView) fetchNextPage();
+  }, [inView, fetchNextPage]);
+
+  if (isFetching && !data)
     return (
       <div className="flex w-full flex-1 flex-col gap-8">
         <HomePostCardSkeleton />
@@ -38,11 +29,11 @@ function PostsContainer() {
 
   const posts = flattenPagesData(data?.pages || []);
 
-  if (posts.length === 0 && !hasNextPage && !isFetchingPosts)
+  if (posts.length === 0 && !hasNextPage && !isFetching)
     return (
       <div className="flex-center h-full w-full flex-col items-center gap-4">
-        <p className="text-light-4 ">
-          No Post yet. Follow more people to get better experience.
+        <p className="text-light-4">
+          No posts yet. Follow people or create your first post!
         </p>
         <div className="flex gap-2">
           <Button
@@ -64,7 +55,9 @@ function PostsContainer() {
   return (
     <>
       <ul className="flex w-full flex-1 flex-col gap-8">
-        {posts?.map((post) => <PostCard key={post.id} post={post} />)}
+        {posts.map((post) => (
+          <PostCard key={post.id} post={post} />
+        ))}
       </ul>
 
       {!hasNextPage ? null : (

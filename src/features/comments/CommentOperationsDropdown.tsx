@@ -22,8 +22,8 @@ import { useDeleteComment } from "./useDeleteComment";
 import { useQueryClient } from "@tanstack/react-query";
 
 type CommentOperationProps = {
-  commentId: number;
-  postId: number;
+  commentId: string;
+  postId: string;
 };
 
 function CommentOperationsDropdown({

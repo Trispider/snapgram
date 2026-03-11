@@ -28,7 +28,7 @@ function NotificationCard({ notification }: NotiCardProps) {
             starts following you.
           </p>
         )}
-        {notification.type === "like-post" && (
+        {notification.type === "like-post" && notification.postId && (
           <p className="small-medium md:base-regular">
             <Link
               className="small-semibild md:base-medium text-primary-500"
@@ -46,7 +46,7 @@ function NotificationCard({ notification }: NotiCardProps) {
             </Link>
           </p>
         )}
-        {notification.type === "comment-post" && (
+        {notification.type === "comment-post" && notification.postId && (
           <p className="small-medium md:base-regular">
             <Link
               className="small-semibild md:base-medium text-primary-500"

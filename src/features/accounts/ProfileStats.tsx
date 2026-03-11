@@ -3,8 +3,8 @@ import { useCreatedPosts } from "../posts/useCreatedPosts";
 import { useFollowers } from "../follow/useFollowers";
 import { useFollowings } from "../follow/useFollowings";
 
-function ProfileStats({ visitedAccountId }: { visitedAccountId: number }) {
-  const { data: createdPostData } = useCreatedPosts();
+function ProfileStats({ visitedAccountId }: { visitedAccountId: string }) {
+  const { data: createdPostData } = useCreatedPosts(visitedAccountId);
   const { data: followersData } = useFollowers(visitedAccountId);
   const { data: followingsData } = useFollowings(visitedAccountId);
 

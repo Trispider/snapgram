@@ -8,12 +8,12 @@ import { Loader } from "@/components/shared";
 
 interface PostLikeStatus {
   isPostLiked: boolean;
-  likedPostRecordId?: number;
+  likedPostRecordId?: string;
 }
 
 function getPostLikeStatus(
   likedPostsRecord: PostRecord[] | undefined,
-  postId: number,
+  postId: string,
 ): PostLikeStatus {
   const likedPostRecordId = likedPostsRecord?.find(
     (likedPost) => likedPost.postId === postId,
@@ -26,9 +26,9 @@ function getPostLikeStatus(
 }
 
 type LikeBtnProps = {
-  postId: number;
-  accountId: number;
-  creatorId: number;
+  postId: string;
+  accountId: string;
+  creatorId: string;
 };
 
 function LikeButton({ postId, accountId, creatorId }: LikeBtnProps) {
@@ -39,7 +39,7 @@ function LikeButton({ postId, accountId, creatorId }: LikeBtnProps) {
   const { data: likesCount } = useLikesCount(postId);
 
   const { isPostLiked, likedPostRecordId } = getPostLikeStatus(
-    likedPostsRecord,
+    (likedPostsRecord as any),
     postId,
   );
 

@@ -1,212 +1,266 @@
 import { INewPost, IUpdatePost } from "@/types";
-import { supabase, supabaseUrl } from "./supabase";
-import { PostWithCreator } from "@/types/collection";
+import { db, storage } from "./firebase";
+import { AccountType, PostType, PostWithCreator } from "@/types/collection";
 import { POSTS_PER_QUERY } from "@/constants";
+import {
+  collection,
+  addDoc,
+  query,
+  orderBy,
+  limit,
+  getDocs,
+  doc,
+  getDoc,
+  updateDoc,
+  deleteDoc,
+  where,
+  Timestamp,
+} from "firebase/firestore";
+import {
+  ref,
+  uploadBytes,
+  getDownloadURL,
+  deleteObject,
+} from "firebase/storage";
 
-export async function createPost(post: INewPost) {
-  const imageName = `${Math.random()}-${post.file[0].name}`.replaceAll("/", "");
-  const imageUrl = `${supabaseUrl}/storage/v1/object/public/post-images/${imageName}`;
+// ─── Helper ───────────────────────────────────────────────────────────────────
 
-  const newPost = {
-    imageUrl,
-    creator: post.accountId,
-    caption: post.caption,
-    location: post.location,
-    tags: post.tags?.replace(/ /g, "").split(",") || [],
+async function resolvePostWithCreator(
+  postId: string,
+  postData: Omit<PostType, "id">
+): Promise<PostWithCreator> {
+  const creatorRef = doc(db, "Accounts", postData.creator);
+  const creatorSnap = await getDoc(creatorRef);
+
+  return {
+    id: postId,
+    caption: postData.caption,
+    created_at: postData.created_at,
+    imageUrl: postData.imageUrl,
+    location: postData.location,
+    tags: postData.tags,
+    creator: { id: creatorSnap.id, ...creatorSnap.data() } as AccountType,
   };
-
-  // Create a post document
-  const { data, error } = await supabase
-    .from("Posts")
-    .insert([newPost])
-    .select()
-    .single();
-
-  if (error) {
-    console.error(error);
-    throw new Error(error.message);
-  }
-
-  // upload a image to the storage bucket
-  const { error: storageError } = await supabase.storage
-    .from("post-images")
-    .upload(imageName, post.file[0]);
-
-  // if there is an error while uploading an image , delete the document that created lately
-  if (storageError) {
-    await supabase.from("Posts").delete().eq("id", data.id);
-    console.error(storageError);
-    throw new Error("Post image could not be uploaded");
-  }
-
-  return data;
 }
 
-export async function getPosts(pageParam: number) {
-  const firstPostIndex = pageParam * POSTS_PER_QUERY;
-  const lastPostIndex = (pageParam + 1) * POSTS_PER_QUERY - 1;
+// ─── Create ───────────────────────────────────────────────────────────────────
 
-  const { data, error } = await supabase
-    .from("Posts")
-    .select("* , creator(*)", { count: "exact" })
-    .order("created_at", { ascending: false })
-    .range(firstPostIndex, lastPostIndex)
-    .returns<PostWithCreator[]>();
+export async function createPost(post: INewPost) {
+  try {
+    const imageName = `${Math.random()}-${post.file[0].name}`.replaceAll("/", "");
+    const storageRef = ref(storage, `post-images/${imageName}`);
 
-  if (error) {
+    await uploadBytes(storageRef, post.file[0]);
+    const imageUrl = await getDownloadURL(storageRef);
+
+    const newPost = {
+      imageUrl,
+      creator: post.accountId,
+      caption: post.caption,
+      location: post.location ?? "",
+      tags: post.tags?.replace(/ /g, "").split(",") || [],
+      created_at: Timestamp.now(),
+    };
+
+    const postsRef = collection(db, "Posts");
+    const docRef = await addDoc(postsRef, newPost);
+
+    return { id: docRef.id, ...newPost };
+  } catch (error) {
+    console.error(error);
+    throw new Error((error as Error).message);
+  }
+}
+
+// ─── Read ─────────────────────────────────────────────────────────────────────
+
+export async function getPosts(_pageParam: number) {
+  try {
+    const postsQuery = query(
+      collection(db, "Posts"),
+      orderBy("created_at", "desc"),
+      limit(POSTS_PER_QUERY + 1)
+    );
+
+    const snapshot = await getDocs(postsQuery);
+    const posts: PostWithCreator[] = [];
+
+    for (const postDoc of snapshot.docs) {
+      posts.push(
+        await resolvePostWithCreator(
+          postDoc.id,
+          postDoc.data() as Omit<PostType, "id">
+        )
+      );
+    }
+
+    return posts;
+  } catch (error) {
     console.error(error);
     throw new Error("Posts could not be loaded");
   }
-
-  return data;
 }
 
 export async function getFollowingPosts(
-  pageParam: number,
-  followings?: (number | undefined)[],
+  _pageParam: number,
+  followings?: (string | undefined)[]
 ) {
-  const firstPostIndex = pageParam * POSTS_PER_QUERY;
-  const lastPostIndex = (pageParam + 1) * POSTS_PER_QUERY - 1;
+  try {
+    if (!followings || followings.length === 0) return [];
 
-  const { data, error } = await supabase
-    .from("Posts")
-    .select("* , creator(*)", { count: "exact" })
-    .in("creator", followings || [])
-    .order("created_at", { ascending: false })
-    .range(firstPostIndex, lastPostIndex)
-    .returns<PostWithCreator[]>();
+    const validFollowings = followings.filter(Boolean) as string[];
 
-  if (error) {
+    const postsQuery = query(
+      collection(db, "Posts"),
+      where("creator", "in", validFollowings),
+      orderBy("created_at", "desc"),
+      limit(POSTS_PER_QUERY)
+    );
+
+    const snapshot = await getDocs(postsQuery);
+    const posts: PostWithCreator[] = [];
+
+    for (const postDoc of snapshot.docs) {
+      posts.push(
+        await resolvePostWithCreator(
+          postDoc.id,
+          postDoc.data() as Omit<PostType, "id">
+        )
+      );
+    }
+
+    return posts;
+  } catch (error) {
     console.error(error);
     throw new Error("Posts could not be loaded");
   }
-
-  return data;
 }
 
-export async function getCreatedPostsByAccountId(accountId: number) {
-  if (!accountId || isNaN(accountId))
-    throw new Error("Posts could not be loaded");
+export async function getCreatedPostsByAccountId(accountId: string) {
+  if (!accountId) throw new Error("Posts could not be loaded");
 
-  const {
-    data: posts,
-    error,
-    count,
-  } = await supabase
-    .from("Posts")
-    .select("* , creator(*)", { count: "exact" })
-    .order("created_at", { ascending: false })
-    .eq("creator", accountId)
-    .returns<PostWithCreator[]>();
+  try {
+    const postsQuery = query(
+      collection(db, "Posts"),
+      where("creator", "==", accountId),
+      orderBy("created_at", "desc")
+    );
 
-  if (error) {
+    const snapshot = await getDocs(postsQuery);
+    const posts: PostWithCreator[] = [];
+
+    for (const postDoc of snapshot.docs) {
+      posts.push(
+        await resolvePostWithCreator(
+          postDoc.id,
+          postDoc.data() as Omit<PostType, "id">
+        )
+      );
+    }
+
+    return { posts, count: posts.length };
+  } catch (error) {
     console.error(error);
     throw new Error("Posts could not be loaded");
   }
-
-  return { posts, count };
 }
 
-// might fix that later
 export async function getSearchPosts(searchValue: string) {
-  const { data, error } = await supabase
-    .from("Posts")
-    .select("* , creator(*)", { count: "exact" })
-    .order("created_at", { ascending: false })
-    .ilike("caption", `%${searchValue}%` || "%%")
-    .limit(18)
-    .returns<PostWithCreator[]>();
+  try {
+    // Firebase doesn't support full-text search — fetch recent and filter in memory
+    const postsQuery = query(
+      collection(db, "Posts"),
+      orderBy("created_at", "desc"),
+      limit(100)
+    );
 
-  if (error) {
+    const snapshot = await getDocs(postsQuery);
+    const posts: PostWithCreator[] = [];
+
+    for (const postDoc of snapshot.docs) {
+      const postData = postDoc.data() as Omit<PostType, "id">;
+
+      if (postData.caption.toLowerCase().includes(searchValue.toLowerCase())) {
+        posts.push(await resolvePostWithCreator(postDoc.id, postData));
+      }
+
+      if (posts.length >= 18) break;
+    }
+
+    return posts;
+  } catch (error) {
     console.error(error);
     throw new Error("Posts could not be loaded");
   }
-
-  return data;
 }
 
 export async function getPostById(postId: string | undefined) {
   if (!postId) throw new Error("Post could not be loaded");
 
-  const { data, error } = await supabase
-    .from("Posts")
-    .select("* , creator(*)")
-    .eq("id", Number(postId))
-    .returns<PostWithCreator[]>()
-    .single();
+  try {
+    const postRef = doc(db, "Posts", postId);
+    const postSnap = await getDoc(postRef);
 
-  if (error) {
+    if (!postSnap.exists()) throw new Error("Post not found");
+
+    return resolvePostWithCreator(
+      postSnap.id,
+      postSnap.data() as Omit<PostType, "id">
+    );
+  } catch (error) {
     console.error(error);
     throw new Error("Post could not be loaded");
   }
-  return data;
 }
+
+// ─── Update ───────────────────────────────────────────────────────────────────
 
 export async function updatePost(post: IUpdatePost) {
   const hasFileToUpdate = post.file.length > 0;
-
   let imageUrl = post.imageUrl;
-  let imageName: string | undefined;
 
-  if (hasFileToUpdate) {
-    imageName = `${Math.random()}-${post.file[0].name}`.replaceAll("/", "");
-    imageUrl = `${supabaseUrl}/storage/v1/object/public/post-images/${imageName}`;
-
-    const { error: storageError } = await supabase.storage
-      .from("post-images")
-      .upload(imageName, post.file[0]);
-
-    if (storageError) {
-      console.error(storageError);
-      throw new Error("Post image could not be uploaded");
+  try {
+    if (hasFileToUpdate) {
+      const imageName = `${Math.random()}-${post.file[0].name}`.replaceAll("/", "");
+      const storageRef = ref(storage, `post-images/${imageName}`);
+      await uploadBytes(storageRef, post.file[0]);
+      imageUrl = await getDownloadURL(storageRef);
     }
-  }
 
-  const updatedPost = {
-    imageUrl,
-    caption: post.caption,
-    location: post.location,
-    tags: post.tags?.replace(/ /g, "").split(",") || [],
-  };
+    const postRef = doc(db, "Posts", post.postId);
+    const updatedPost = {
+      imageUrl,
+      caption: post.caption,
+      location: post.location ?? "",
+      tags: post.tags?.replace(/ /g, "").split(",") || [],
+    };
 
-  const { data, error } = await supabase
-    .from("Posts")
-    .update(updatedPost)
-    .eq("id", post.postId);
+    await updateDoc(postRef, updatedPost);
 
-  if (error) {
+    return updatedPost;
+  } catch (error) {
     console.log(error);
-
-    // if there is an error while updating post , delete the newly uploaded image
-    if (imageName) {
-      await supabase.storage.from("avatars").remove([imageName]);
-    }
-
     throw new Error("Post could not be updated");
   }
-
-  return data;
 }
 
-export async function deletePost(postId: number, imageUrl: string) {
+// ─── Delete ───────────────────────────────────────────────────────────────────
+
+export async function deletePost(postId: string, imageUrl: string) {
   if (!postId) throw new Error("Post could not be deleted");
 
-  const { error } = await supabase.from("Posts").delete().eq("id", postId);
+  try {
+    await deleteDoc(doc(db, "Posts", postId));
 
-  if (error) {
+    try {
+      const imagePathName = imageUrl.split("/").slice(-1)[0];
+      const storageRef = ref(storage, `post-images/${imagePathName}`);
+      await deleteObject(storageRef);
+    } catch (storageError) {
+      console.log("Image deletion skipped:", storageError);
+    }
+  } catch (error) {
     console.log(error);
     throw new Error("Post could not be deleted");
-  }
-
-  // get imagepathname from url
-  const imagePathName = imageUrl.split("/").slice(-1);
-
-  const { error: storageError } = await supabase.storage
-    .from("post-images")
-    .remove(imagePathName);
-
-  if (storageError) {
-    console.log(storageError);
-    throw new Error("Post image could not be deleted");
   }
 }

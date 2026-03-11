@@ -5,7 +5,7 @@ import { useAccountInfo } from "../accounts/useAccountInfo";
 
 export function useLikedPosts() {
   const { accountId } = useParams();
-  const idOfVisitedUser = Number(accountId);
+  const idOfVisitedUser = accountId;
 
   const { data: account } = useAccountInfo();
   const idOfLoggedUser = account?.id;

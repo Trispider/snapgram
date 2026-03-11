@@ -9,9 +9,9 @@ import { useEditComment } from "./useEditComment";
 import { useEdtingComment } from "./useEditingComment";
 
 type CommentInputProps = {
-  postId: number;
+  postId: string;
   loggedAccountData: AccountType;
-  postCreatorId: number;
+  postCreatorId: string;
 };
 
 function CommentInput({
@@ -30,8 +30,8 @@ function CommentInput({
 
   useEffect(
     function () {
-      if (editingCommentData?.commentText)
-        setCommentInput(editingCommentData.commentText);
+      if ((editingCommentData as any)?.commentText)
+        setCommentInput((editingCommentData as any).commentText);
     },
     [editingCommentData],
   );
@@ -43,7 +43,7 @@ function CommentInput({
     if (isEditingSession && editingCommentId) {
       const updateComment = {
         commentText: commentInput,
-        commentId: editingCommentId,
+        commentId: String(editingCommentId),
       };
       editComment(updateComment, {
         onSettled: () => {

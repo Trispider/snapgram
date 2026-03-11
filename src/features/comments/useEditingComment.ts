@@ -7,7 +7,7 @@ export function useEdtingComment() {
 
   const { data, isFetching, error } = useQuery({
     queryKey: ["comment", editingCommentId],
-    queryFn: () => getCommentById(editingCommentId),
+    queryFn: () => getCommentById(editingCommentId as string | null),
     enabled: !!editingCommentId,
   });
 

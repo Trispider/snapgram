@@ -13,7 +13,7 @@ export function useEditComment() {
       editCommentApi(commentId, commentText),
     onSuccess: (data) => {
       queryClient.invalidateQueries({
-        queryKey: ["post-comments", data.postId],
+        queryKey: ["post-comments", (data as any).postId],
       });
     },
   });

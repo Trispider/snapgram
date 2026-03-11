@@ -18,9 +18,9 @@ export function useLikePost() {
       postId,
       creatorId,
     }: {
-      accountId: number;
-      postId: number;
-      creatorId: number;
+      accountId: string;
+      postId: string;
+      creatorId: string;
     }) => likePostApi(accountId, postId, creatorId),
     onSuccess: (data) => {
       queryClient.invalidateQueries({

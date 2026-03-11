@@ -9,7 +9,7 @@ export function useUnlikePost() {
   const accountId = account?.id;
 
   const { mutate: unlikePost, isPending } = useMutation({
-    mutationFn: (likedRecordId: number) => unlikePostApi(likedRecordId),
+    mutationFn: (likedRecordId: string) => unlikePostApi(likedRecordId),
     onSuccess: () => {
       queryClient.invalidateQueries({
         queryKey: ["liked-posts-record", accountId],

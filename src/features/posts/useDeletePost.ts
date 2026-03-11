@@ -5,7 +5,7 @@ export function useDeletePost() {
   const queryClient = useQueryClient();
 
   const { mutate: deletePost, isPending } = useMutation({
-    mutationFn: ({ postId, imageUrl }: { postId: number; imageUrl: string }) =>
+    mutationFn: ({ postId, imageUrl }: { postId: string; imageUrl: string }) =>
       deletePostApi(postId, imageUrl),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["posts"] });

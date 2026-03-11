@@ -3,7 +3,7 @@ import PostCommentCard from "./PostCommentCard";
 import { PostCommentBoxSkeleton } from "@/components/loaderSkeleton";
 
 type PostCommentBoxProps = {
-  postId: number;
+  postId: string;
 };
 
 function PostCommentBox({ postId }: PostCommentBoxProps) {

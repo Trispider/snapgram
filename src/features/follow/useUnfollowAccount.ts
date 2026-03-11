@@ -9,7 +9,7 @@ export function useUnfollowAccount() {
   const accountId = account?.id;
 
   const { mutate, isPending } = useMutation({
-    mutationFn: (followsRecordId: number) => unfollowAccount(followsRecordId),
+    mutationFn: (followsRecordId: string) => unfollowAccount(followsRecordId),
     onSuccess: () => {
       queryClient.invalidateQueries({
         queryKey: ["followings-record", accountId],

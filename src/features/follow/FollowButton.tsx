@@ -6,7 +6,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useUnfollowAccount } from "./useUnfollowAccount";
 import { Loader } from "@/components/shared";
 
-type FollowButtonProps = { followToId: number };
+type FollowButtonProps = { followToId: string };
 
 function FollowButton({ followToId }: FollowButtonProps) {
   const queryClient = useQueryClient();
@@ -20,7 +20,7 @@ function FollowButton({ followToId }: FollowButtonProps) {
   const { mutate: unfollowAccount, isPending: isUnfollowingAccount } =
     useUnfollowAccount();
 
-  const followRecordId = followingsRecords?.find(
+  const followRecordId = (followingsRecords as any[])?. find(
     (record) => record.followToId === followToId,
   )?.id;
 

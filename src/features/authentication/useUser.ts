@@ -2,10 +2,16 @@ import { getCurrentUser } from "@/services/apiUser";
 import { useQuery } from "@tanstack/react-query";
 
 export function useUser() {
-  const { data: user, isFetching } = useQuery({
-    queryKey: ["user"],
+  const { data: account, isFetching, isLoading } = useQuery({
+    queryKey: ["account"],
     queryFn: getCurrentUser,
+    staleTime: Infinity,   // don't auto-refetch — auth state is managed manually
+    retry: false,
   });
 
-  return { user, isFetching, isAuthenticated: user?.role === "authenticated" };
+  return {
+    account,
+    isFetching: isFetching || isLoading,
+    isAuthenticated: !!account,
+  };
 }

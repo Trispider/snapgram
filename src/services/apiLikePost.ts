@@ -1,90 +1,114 @@
-import { LikedPost, PostWithCreator } from "@/types/collection";
-import { supabase } from "./supabase";
+import { db } from "./firebase";
+import {
+  collection,
+  addDoc,
+  deleteDoc,
+  doc,
+  getDoc,
+  getDocs,
+  query,
+  where,
+} from "firebase/firestore";
+import { PostWithCreator } from "@/types/collection";
 import { createNotification } from "./apiNotification";
 
 export async function likePost(
-  accountId: number,
-  postId: number,
-  creatorId: number,
+  accountId: string,
+  postId: string,
+  creatorId: string
 ) {
-  const { data, error } = await supabase
-    .from("Likes")
-    .insert([{ accountId, postId }])
-    .select()
-    .single();
+  try {
+    const likesRef = collection(db, "Likes");
+    const docRef = await addDoc(likesRef, { accountId, postId });
 
-  if (error) {
+    await createNotification({
+      type: "like-post",
+      notifyTo: creatorId,
+      triggerBy: accountId,
+      postId,
+    });
+
+    return { id: docRef.id, accountId, postId };
+  } catch (error) {
     console.error(error);
     throw new Error("Error while liking a post");
   }
-
-  await createNotification({
-    type: "like-post",
-    notifyTo: creatorId,
-    triggerBy: accountId,
-    postId,
-  });
-
-  return data;
 }
 
-export async function unlikePost(likesRecordId: number) {
-  const { error } = await supabase
-    .from("Likes")
-    .delete()
-    .eq("id", likesRecordId);
-
-  if (error) {
+export async function unlikePost(likesRecordId: string) {
+  try {
+    await deleteDoc(doc(db, "Likes", likesRecordId));
+  } catch (error) {
     console.log(error);
     throw new Error("Error while unliking the post");
   }
 }
 
-export async function getLikedPostsRecord(accountId: number | undefined) {
+export async function getLikedPostsRecord(accountId: string | undefined) {
   if (!accountId) return;
 
-  const { data, error } = await supabase
-    .from("Likes")
-    .select("*")
-    .eq("accountId", accountId);
+  try {
+    const likesQuery = query(
+      collection(db, "Likes"),
+      where("accountId", "==", accountId)
+    );
 
-  if (error) {
+    const snapshot = await getDocs(likesQuery);
+    return snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+  } catch (error) {
     console.log(error);
     throw new Error("Error while loading liked post");
   }
-
-  return data;
 }
 
-export async function getLikedPosts(accountId: number | undefined) {
+export async function getLikedPosts(accountId: string | undefined) {
   if (!accountId) return;
 
-  const { data, error } = await supabase
-    .from("Likes")
-    .select("postId(*, creator(*))")
-    .eq("accountId", accountId)
-    .returns<LikedPost[]>();
+  try {
+    const likesQuery = query(
+      collection(db, "Likes"),
+      where("accountId", "==", accountId)
+    );
 
-  if (error) {
+    const likesSnap = await getDocs(likesQuery);
+    const posts: PostWithCreator[] = [];
+
+    for (const likeDoc of likesSnap.docs) {
+      const postId = likeDoc.data().postId;
+      const postRef = doc(db, "Posts", postId);
+      const postSnap = await getDoc(postRef);
+
+      if (!postSnap.exists()) continue;
+
+      const postData = postSnap.data();
+      const creatorRef = doc(db, "Accounts", postData.creator);
+      const creatorSnap = await getDoc(creatorRef);
+
+      posts.push({
+        id: postSnap.id,
+        ...postData,
+        creator: { id: creatorSnap.id, ...creatorSnap.data() },
+      } as PostWithCreator);
+    }
+
+    return posts;
+  } catch (error) {
     console.log(error);
     throw new Error("Error while loading liked post");
   }
-
-  const posts: PostWithCreator[] = data.map((item) => Object.values(item)[0]);
-
-  return posts;
 }
 
-export async function getLikesCountByPostId(postId: number) {
-  const { count, error } = await supabase
-    .from("Likes")
-    .select("", { count: "exact" })
-    .eq("postId", postId);
+export async function getLikesCountByPostId(postId: string) {
+  try {
+    const likesQuery = query(
+      collection(db, "Likes"),
+      where("postId", "==", postId)
+    );
 
-  if (error) {
+    const snapshot = await getDocs(likesQuery);
+    return snapshot.size;
+  } catch (error) {
     console.log(error);
     throw new Error("Error while loading likes count");
   }
-
-  return count;
 }

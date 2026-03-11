@@ -17,8 +17,8 @@ export function useSavePost() {
       accountId,
       postId,
     }: {
-      accountId: number;
-      postId: number;
+      accountId: string;
+      postId: string;
     }) => savePostApi(accountId, postId),
     onSuccess: () => {
       queryClient.invalidateQueries({

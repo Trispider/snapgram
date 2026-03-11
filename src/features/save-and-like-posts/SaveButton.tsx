@@ -6,12 +6,12 @@ import { Loader } from "@/components/shared";
 
 interface PostSaveStatus {
   isPostSaved: boolean;
-  savedPostRecordId?: number;
+  savedPostRecordId?: string;
 }
 
 function getPostSaveStatus(
   savedPostsRecord: PostRecord[] | undefined,
-  postId: number,
+  postId: string,
 ): PostSaveStatus {
   const savedPostRecordId = savedPostsRecord?.find(
     (savePost) => savePost.postId === postId,
@@ -23,8 +23,8 @@ function getPostSaveStatus(
   };
 }
 type SaveBtnProps = {
-  postId: number;
-  accountId: number;
+  postId: string;
+  accountId: string;
 };
 
 function SaveButton({ postId, accountId }: SaveBtnProps) {
@@ -35,7 +35,7 @@ function SaveButton({ postId, accountId }: SaveBtnProps) {
     useRemoveSavedPost();
 
   const { isPostSaved, savedPostRecordId } = getPostSaveStatus(
-    savedPostsRecord,
+    (savedPostsRecord as any),
     postId,
   );
 

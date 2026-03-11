@@ -12,7 +12,7 @@ export type INavLink = {
 };
 
 export type INewPost = {
-  accountId: number;
+  accountId: string;   // Firebase doc ID is always a string
   caption: string;
   file: File[];
   location?: string;
@@ -20,7 +20,7 @@ export type INewPost = {
 };
 
 export type IUpdatePost = {
-  postId: number;
+  postId: string;      // Firebase doc ID is always a string
   caption: string;
   imageUrl: string | null;
   file: File[];
@@ -29,7 +29,7 @@ export type IUpdatePost = {
 };
 
 export type IUpdateUser = {
-  accountId: number;
+  accountId: string;   // Firebase doc ID is always a string
   username: string;
   name: string;
   bio: string;
@@ -38,12 +38,12 @@ export type IUpdateUser = {
 };
 
 export type INewComment = {
-  authorId: number;
-  postId: number;
+  authorId: string;    // Firebase doc ID is always a string
+  postId: string;      // Firebase doc ID is always a string
   commentText: string;
 };
 
 export type IUpdateComment = {
-  commentId: number;
+  commentId: string;   // Firebase doc ID is always a string
   commentText: string;
 };

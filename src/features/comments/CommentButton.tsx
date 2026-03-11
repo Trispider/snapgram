@@ -3,7 +3,7 @@ import { useAllCommentsAndCountByPostId } from "./useAllCommentsAndCountByPostId
 import { Link } from "react-router-dom";
 
 type CommentBtnProps = {
-  postId: number;
+  postId: string;
 };
 
 function CommentButton({ postId }: CommentBtnProps) {

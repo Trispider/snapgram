@@ -1,7 +1,7 @@
 import { getFollowings } from "@/services/apiFollow";
 import { useQuery } from "@tanstack/react-query";
 
-export function useFollowings(accountId: number) {
+export function useFollowings(accountId: string) {
   const { data, isFetching } = useQuery({
     queryKey: ["followings", accountId],
     queryFn: () => getFollowings(accountId),

@@ -1,6 +1,6 @@
 import { useEditCommentContext } from "@/contexts/EditCommentContext";
 
-function EditCommentButton({ commentId }: { commentId: number }) {
+function EditCommentButton({ commentId }: { commentId: string }) {
   const { setEditingCommentId } = useEditCommentContext();
 
   return (

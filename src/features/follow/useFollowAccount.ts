@@ -12,8 +12,8 @@ export function useFollowAccount() {
       followedById,
       followToId,
     }: {
-      followedById: number;
-      followToId: number;
+      followedById: string;
+      followToId: string;
     }) => followAccount(followToId, followedById),
     onSuccess: (data) => {
       queryClient.invalidateQueries({

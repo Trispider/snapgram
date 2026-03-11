@@ -15,7 +15,7 @@ export function useCreateComment() {
       postCreatorId,
     }: {
       newComment: INewComment;
-      postCreatorId: number;
+      postCreatorId: string;
     }) => createCommentApi(newComment, postCreatorId),
     onSuccess: (data) => {
       queryClient.invalidateQueries({

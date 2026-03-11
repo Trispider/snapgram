@@ -9,7 +9,7 @@ export function useRemoveSavedPost() {
   const accountId = account?.id;
 
   const { mutate: removeSavedPost, isPending } = useMutation({
-    mutationFn: (savedRecordId: number) => removeSavedPostApi(savedRecordId),
+    mutationFn: (savedRecordId: string) => removeSavedPostApi(savedRecordId),
     onSuccess: () => {
       queryClient.invalidateQueries({
         queryKey: ["saved-posts-record", accountId],
